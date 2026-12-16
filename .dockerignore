@@ -1,0 +1,14 @@
+.git/
+.github/
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+tests/
+docs/
+MDP_Programming_Assignment.ipynb
+implementation_plan.md
+README.md
+GLOSSARY.md
