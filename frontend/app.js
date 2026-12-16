@@ -1,10 +1,12 @@
 /**
- * Drone Landing MDP — Frontend State Controller (M2: PET-10, PET-11, PET-12, PET-13)
+ * Drone Landing MDP — Frontend State Controller (M2 & M3: PET-10..PET-16)
  *
  * Manages MDP parameters, curated presets, debounced /api/solve calls,
- * synchronized 2D Z-Slice & Bellman Q(s, a) inspector, Policy Iteration
- * playback, and trajectory simulation via /api/simulate.
+ * synchronized 3D Three.js viewport, 2D Z-Slice & Bellman Q(s, a) inspector,
+ * Policy Iteration playback, and trajectory simulation via /api/simulate.
  */
+
+import { DroneScene3D } from "/scene3d.js";
 
 const ACTION_ARROWS = {
   N: "↑",
@@ -306,6 +308,7 @@ function scheduleSolve(delayMs = 140) {
 
 async function runSolve() {
   stopPlayback();
+  if (state.sceneController) state.sceneController.cancelFlight();
   const reqId = ++solveSeq;
   el.convBadge.classList.remove("status-stamp--warn");
   el.convText.textContent = "SOLVING...";
@@ -384,10 +387,12 @@ export async function launchDroneFrom(startState) {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const sim = await resp.json();
     state.lastSimulation = sim;
-    renderTelemetryHUD(sim);
 
     if (state.sceneController) {
+      renderTelemetryInFlight(sim.start_state, sim.initial_reward);
       state.sceneController.playTrajectory(sim);
+    } else {
+      renderTelemetryHUD(sim);
     }
   } catch (err) {
     console.error("Failed to simulate trajectory:", err);
@@ -611,6 +616,36 @@ function resetTelemetryHUD() {
   el.hudTerminalHint.classList.add("is-hidden");
 }
 
+function renderTelemetryInFlight(startState, initialReward) {
+  el.hudOutcome.textContent = "IN FLIGHT";
+  el.hudOutcome.className = "outcome-stamp outcome-stamp--idle";
+  el.hudPos.textContent = `(${startState[0]}, ${startState[1]}, ${startState[2]})`;
+  el.hudAction.textContent = "LAUNCH";
+  el.hudSteps.textContent = "0";
+  el.hudCumReturn.textContent = fmtSigned(initialReward, 3);
+  el.hudCumReturn.className = `mono-val ${initialReward >= 0 ? "text-emerald" : "text-crimson"}`;
+  el.hudDiscReturn.textContent = fmtSigned(initialReward, 3);
+  el.hudDiscReturn.className = `mono-val ${initialReward >= 0 ? "text-emerald" : "text-crimson"}`;
+  el.hudWindAlert.classList.add("is-hidden");
+}
+
+function renderTelemetryStep({ step, stepsTaken, cumReturn, discReturn, driftCount, firstDriftStep }) {
+  const [nx, ny, nz] = step.actual_next;
+  el.hudPos.textContent = `(${nx}, ${ny}, ${nz})`;
+  el.hudAction.textContent = ACTION_NAMES[step.action] || step.action;
+  el.hudSteps.textContent = String(stepsTaken);
+  el.hudCumReturn.textContent = fmtSigned(cumReturn, 3);
+  el.hudCumReturn.className = `mono-val ${cumReturn >= 0 ? "text-emerald" : "text-crimson"}`;
+  el.hudDiscReturn.textContent = fmtSigned(discReturn, 3);
+  el.hudDiscReturn.className = `mono-val ${discReturn >= 0 ? "text-emerald" : "text-crimson"}`;
+
+  if (driftCount > 0) {
+    const label = driftCount === 1 ? "Event" : "Events";
+    el.hudWindAlert.textContent = `▲ ${driftCount} Wind Drift ${label} (First: Step ${firstDriftStep})`;
+    el.hudWindAlert.classList.remove("is-hidden");
+  }
+}
+
 export function renderTelemetryHUD(sim) {
   const outcome = sim.outcome;
   el.hudOutcome.textContent = outcome;
@@ -791,6 +826,34 @@ function bindEvents() {
   el.bellmanModal.addEventListener("click", (e) => {
     if (e.target === el.bellmanModal) el.bellmanModal.close();
   });
+}
+
+// Initialize Three.js 3D viewport
+const viewportEl = document.getElementById("viewport-3d");
+if (viewportEl) {
+  try {
+    state.sceneController = new DroneScene3D(viewportEl, {
+      onHoverState: (hovered) => {
+        state.hoveredState = hovered;
+        renderQInspector(hovered || state.pinnedState);
+      },
+      onClickState: (clicked) => {
+        if (clicked[2] !== state.zLevel) {
+          state.zLevel = clicked[2];
+          renderZTabs();
+        }
+        launchDroneFrom(clicked);
+      },
+      onFlightStep: (progress) => {
+        renderTelemetryStep(progress);
+      },
+      onFlightComplete: (sim) => {
+        renderTelemetryHUD(sim);
+      },
+    });
+  } catch (err) {
+    console.warn("WebGL 3D scene unavailable, falling back to 2D inspector:", err);
+  }
 }
 
 // Initialize
