@@ -4,11 +4,325 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Drone Landing MDP — Mission Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <main>
-    <h1>Drone Landing MDP — Mission Control</h1>
-    <p>M1 backend scaffold active. UI coming in M2/M3.</p>
-  </main>
+  <div class="app-shell">
+    <!-- ==================== TOP HEADER BAR ==================== -->
+    <header class="top-header">
+      <div class="brand-group">
+        <span class="brand-stamp" aria-hidden="true">H</span>
+        <h1 class="brand-title">DRONE LANDING MDP</h1>
+        <span class="brand-doc">DOC-01 // POLICY ITERATION · 3D GRID WORLD</span>
+      </div>
+      <div class="header-controls">
+        <div id="convergence-badge" class="status-stamp status-stamp--ok" role="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="convergence-text">SOLVING...</span>
+        </div>
+        <button id="btn-reset-cam" class="btn-header" type="button">RESET CAM</button>
+        <button id="btn-bellman-modal" class="btn-header" type="button">BELLMAN EQ ?</button>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN 3-ZONE WORKSPACE ==================== -->
+    <div class="workspace">
+      <!-- LEFT SIDEBAR: PRESETS, PARAMETERS, WIND, DISPLAY -->
+      <aside class="sidebar sidebar--left" aria-label="MDP Parameters and Controls">
+        <!-- 01 / PRESET SCENARIOS -->
+        <section class="panel-section">
+          <div class="section-header">
+            <span class="section-num">01 /</span>
+            <h2 class="section-title">PRESET SCENARIOS</h2>
+          </div>
+          <div class="preset-grid" id="preset-buttons" role="group" aria-label="MDP Presets">
+            <button type="button" class="preset-btn is-active" data-preset="default">Default</button>
+            <button type="button" class="preset-btn" data-preset="high_wind">High Wind</button>
+            <button type="button" class="preset-btn" data-preset="impatient">Impatient γ</button>
+            <button type="button" class="preset-btn" data-preset="expensive_step">Expensive Step</button>
+            <button type="button" class="preset-btn" data-preset="high_stakes">High-Stakes Crash</button>
+          </div>
+          <div id="preset-note" class="note-card">
+            <div id="preset-note-title" class="note-card__title">NOTE // DEFAULT ASSIGNMENT</div>
+            <p id="preset-note-body" class="note-card__body">
+              Deterministic transitions matching MDP_Programming_Assignment.ipynb. Click any airborne cell to watch the optimal landing trajectory.
+            </p>
+          </div>
+        </section>
+
+        <!-- 02 / GRID DIMENSIONS -->
+        <section class="panel-section">
+          <div class="section-header">
+            <span class="section-num">02 /</span>
+            <h2 class="section-title">GRID DIMENSIONS</h2>
+          </div>
+          <div class="segmented-control" id="size-selector" role="radiogroup" aria-label="Grid Dimensions">
+            <button type="button" class="seg-btn" data-size="3" aria-pressed="false">3×3×3</button>
+            <button type="button" class="seg-btn is-active" data-size="5" aria-pressed="true">5×5×5</button>
+            <button type="button" class="seg-btn" data-size="7" aria-pressed="false">7×7×7</button>
+          </div>
+        </section>
+
+        <!-- 03 / MDP PARAMETERS -->
+        <section class="panel-section">
+          <div class="section-header">
+            <span class="section-num">03 /</span>
+            <h2 class="section-title">MDP PARAMETERS</h2>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <label for="slider-discount">Discount Factor (γ)</label>
+              <output id="val-discount" class="mono-val" for="slider-discount">0.95</output>
+            </div>
+            <input id="slider-discount" class="tech-slider" type="range" min="0.10" max="0.999" step="0.005" value="0.95" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <label for="slider-step-reward">Step Reward</label>
+              <output id="val-step-reward" class="mono-val" for="slider-step-reward">-0.04</output>
+            </div>
+            <input id="slider-step-reward" class="tech-slider" type="range" min="-0.50" max="0.20" step="0.01" value="-0.04" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <label for="slider-crash-reward">Crash Reward</label>
+              <output id="val-crash-reward" class="mono-val" for="slider-crash-reward">-1.00</output>
+            </div>
+            <input id="slider-crash-reward" class="tech-slider tech-slider--crimson" type="range" min="-5.00" max="0.00" step="0.10" value="-1.00" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <label for="slider-landing-reward">Landing Reward</label>
+              <output id="val-landing-reward" class="mono-val" for="slider-landing-reward">+1.00</output>
+            </div>
+            <input id="slider-landing-reward" class="tech-slider tech-slider--emerald" type="range" min="0.00" max="5.00" step="0.10" value="1.00" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <label for="slider-seed">Random Seed</label>
+              <output id="val-seed" class="mono-val" for="slider-seed">0</output>
+            </div>
+            <input id="slider-seed" class="tech-slider" type="range" min="0" max="50" step="1" value="0" />
+          </div>
+        </section>
+
+        <!-- 04 / STOCHASTIC WIND -->
+        <section class="wind-card" aria-label="Stochastic Wind Controls">
+          <div class="wind-card__top">
+            <span class="wind-card__title">04 / STOCHASTIC WIND</span>
+            <label class="tech-switch" aria-label="Toggle Stochastic Wind Mode">
+              <input id="toggle-wind" type="checkbox" />
+              <span class="tech-switch__track"><span class="tech-switch__thumb"></span></span>
+            </label>
+          </div>
+          <div class="slider-group" id="wind-prob-group">
+            <div class="slider-label-row">
+              <label for="slider-wind-prob">Wind Probability (4-way)</label>
+              <output id="val-wind-prob" class="mono-val" for="slider-wind-prob">0%</output>
+            </div>
+            <input id="slider-wind-prob" class="tech-slider tech-slider--ochre" type="range" min="0" max="40" step="1" value="0" disabled />
+          </div>
+        </section>
+
+        <!-- 05 / 3D VIEWPORT LAYERS -->
+        <section class="panel-section">
+          <div class="section-header">
+            <span class="section-num">05 /</span>
+            <h2 class="section-title">3D VIEWPORT LAYERS</h2>
+          </div>
+          <div class="checkbox-list">
+            <label class="tech-check">
+              <input id="toggle-arrows" type="checkbox" checked />
+              <span>3D Policy Arrows</span>
+            </label>
+            <label class="tech-check">
+              <input id="toggle-heatmap" type="checkbox" checked />
+              <span>Utility Heatmap Nodes</span>
+            </label>
+            <label class="tech-check">
+              <input id="toggle-slice-only" type="checkbox" />
+              <span>Active Z-Slice Only</span>
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER STAGE: 3D VIEWPORT + TELEMETRY HUD + PLAYBACK BAR -->
+      <main class="center-stage">
+        <div class="viewport-wrap">
+          <div id="viewport-3d" class="viewport-3d" aria-label="3D State Space Viewport">
+            <div class="viewport-placeholder" id="viewport-placeholder">
+              <div class="viewport-placeholder__code">PLATE 01 // 3D VIEWPORT READY</div>
+              <p class="viewport-placeholder__text">
+                Click any airborne cell in <strong>FIG. 1 // 2D Z-SLICE</strong> to simulate a trajectory and inspect live telemetry.
+                (Interactive Three.js 3D cube &amp; quadcopter arrive in M3.)
+              </p>
+            </div>
+          </div>
+
+          <div class="hint-stamp" id="hint-stamp">
+            CLICK CELL TO LAUNCH · DRAG TO ORBIT · SCROLL TO ZOOM
+          </div>
+
+          <!-- FLOATING FLIGHT TELEMETRY HUD -->
+          <section class="telemetry-hud" aria-label="Flight Telemetry">
+            <div class="telemetry-hud__header">
+              <span class="telemetry-hud__title">FLIGHT TELEMETRY</span>
+              <span id="hud-outcome" class="outcome-stamp outcome-stamp--idle">READY</span>
+            </div>
+            <div class="telemetry-hud__rule"></div>
+            <dl class="telemetry-list">
+              <div class="telemetry-row">
+                <dt>Position</dt>
+                <dd id="hud-pos" class="mono-val text-cobalt">—</dd>
+              </div>
+              <div class="telemetry-row">
+                <dt>Last Action</dt>
+                <dd id="hud-action" class="mono-val">—</dd>
+              </div>
+              <div class="telemetry-row">
+                <dt>Steps Taken</dt>
+                <dd id="hud-steps" class="mono-val">0</dd>
+              </div>
+              <div class="telemetry-row">
+                <dt>Cumulative Return</dt>
+                <dd id="hud-cum-return" class="mono-val">—</dd>
+              </div>
+              <div class="telemetry-row">
+                <dt>Discounted Return</dt>
+                <dd id="hud-disc-return" class="mono-val">—</dd>
+              </div>
+            </dl>
+            <div id="hud-wind-alert" class="hud-alert is-hidden" role="status"></div>
+            <div id="hud-terminal-hint" class="hud-note is-hidden" role="status">
+              Terminal ground state — select z ≥ 1 to launch.
+            </div>
+          </section>
+
+          <div id="plate-label" class="plate-label">
+            PLATE 01 // 3D STATE SPACE (5×5×5) · ISOMETRIC PROJECTION
+          </div>
+        </div>
+
+        <!-- BOTTOM POLICY ITERATION PLAYBACK BAR -->
+        <footer class="playback-bar" aria-label="Policy Iteration Playback">
+          <div class="playback-buttons">
+            <button id="btn-prev-iter" class="btn-pb" type="button" aria-label="Previous iteration">◀</button>
+            <button id="btn-play-iter" class="btn-pb btn-pb--primary" type="button">▶ PLAY</button>
+            <button id="btn-next-iter" class="btn-pb" type="button" aria-label="Next iteration">▶</button>
+          </div>
+          <div class="scrubber-wrap">
+            <div class="scrubber-header">
+              <span class="scrubber-title">POLICY ITERATION PLAYBACK</span>
+              <span id="val-iter" class="mono-val text-cobalt">ITER 0 / 0</span>
+            </div>
+            <input id="slider-iter" class="tech-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Policy Iteration Scrubber" />
+          </div>
+          <div id="val-changes" class="changes-stamp">Δπ = 0</div>
+        </footer>
+      </main>
+
+      <!-- RIGHT SIDEBAR: 2D Z-SLICE & Q-VALUE BELLMAN INSPECTOR -->
+      <aside class="sidebar sidebar--right" aria-label="2D Slice and Bellman Q-Value Inspector">
+        <!-- FIG. 1 // 2D Z-SLICE -->
+        <section class="panel-section">
+          <div class="section-header section-header--split">
+            <div class="section-header">
+              <span class="section-num">FIG. 1 //</span>
+              <h2 class="section-title">2D Z-SLICE</h2>
+            </div>
+            <span class="orientation-hint">N ↑ · E →</span>
+          </div>
+
+          <div id="z-tabs" class="segmented-control" role="tablist" aria-label="Z Altitude Layer"></div>
+          <div id="slice-grid" class="slice-grid" role="grid" aria-label="2D Policy and Utility Grid"></div>
+        </section>
+
+        <hr class="sidebar-divider" />
+
+        <!-- FIG. 2 // BELLMAN Q(S, A) -->
+        <section class="panel-section">
+          <div class="section-header section-header--split">
+            <div class="section-header">
+              <span class="section-num">FIG. 2 //</span>
+              <h2 class="section-title">BELLMAN Q(S, A)</h2>
+            </div>
+            <span id="q-state-badge" class="state-stamp">(2, 2, 1)</span>
+          </div>
+
+          <div class="bellman-summary">
+            <div class="bellman-stat">
+              <span class="bellman-stat__label">R(s)</span>
+              <span id="q-reward" class="bellman-stat__val mono-val">—</span>
+            </div>
+            <div class="bellman-stat">
+              <span class="bellman-stat__label">U(s)</span>
+              <span id="q-utility" class="bellman-stat__val mono-val text-emerald">—</span>
+            </div>
+            <div class="bellman-stat">
+              <span class="bellman-stat__label">π*(s)</span>
+              <span id="q-policy" class="bellman-stat__val mono-val text-cobalt">—</span>
+            </div>
+          </div>
+
+          <div id="q-bars" class="q-bars" aria-label="Action-Value Breakdown"></div>
+
+          <div id="q-margin" class="q-margin-note"></div>
+
+          <div id="q-transitions" class="note-card is-hidden">
+            <div id="q-transitions-title" class="note-card__title">TRANSITIONS // WIND</div>
+            <p id="q-transitions-body" class="note-card__body mono-val"></p>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- BELLMAN MATH REFERENCE MODAL -->
+  <dialog id="bellman-modal" class="tech-modal" aria-labelledby="modal-title">
+    <div class="tech-modal__header">
+      <h2 id="modal-title" class="tech-modal__title">DOC-02 // MDP &amp; BELLMAN EQUATIONS</h2>
+      <button id="btn-close-modal" class="btn-header" type="button">CLOSE</button>
+    </div>
+    <div class="tech-modal__body">
+      <p>
+        The drone operates in a cubic grid <code>(x, y, z)</code> with 6 actions (<code>N, S, E, W, U, D</code>).
+        All ground states (<code>z = 0</code>) are terminal: the center <strong>Landing Zone</strong> gives a positive reward,
+        while every other ground state is a <strong>Crash Zone</strong>.
+      </p>
+      <pre class="math-block">Policy Evaluation:
+  U(s) = R(s)                                        if z == 0
+  U(s) = R(s) + γ · Σ P(s' | s, π(s)) · U(s')        if z ≥ 1
+
+One-Step Lookahead (Action-Value):
+  Q(s, a) = R(s) + γ · Σ P(s' | s, a) · U(s')
+  π_new(s) = argmax_a Q(s, a)
+
+4-Way Stochastic Wind (wind_prob = p):
+  Intended action succeeds with probability (1 - p).
+  Remaining p splits equally (p / 4) across the 4 perpendicular axes.</pre>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
 </body>
 </html>
