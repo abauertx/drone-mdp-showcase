@@ -144,9 +144,7 @@ def policy_evaluation(
                 )
                 new_u = mdp.reward(s) + mdp.discount * expected_u
 
-            diff = abs(new_u - U[s])
-            if diff > delta:
-                delta = diff
+            delta = max(delta, abs(new_u - U[s]))
             U[s] = new_u
 
         if delta < theta:
