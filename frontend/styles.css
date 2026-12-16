@@ -519,11 +519,33 @@ body {
 }
 
 .viewport-3d {
+  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.viewport-3d canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tooltip-3d {
+  position: absolute;
+  pointer-events: none;
+  z-index: 10;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  background: var(--bg-paper);
+  border: 1.5px solid var(--cobalt);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
 }
 
 .viewport-placeholder {
