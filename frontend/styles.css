@@ -603,39 +603,68 @@ body {
   pointer-events: none;
 }
 
-/* FLOATING TELEMETRY HUD */
+/* DOCKED FLIGHT TELEMETRY STRIP (ABOVE 3D VIEWPORT) */
 
-.telemetry-hud {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 244px;
-  padding: 12px;
-  border-radius: var(--radius-lg);
-  background: rgba(250, 248, 243, 0.96);
-  border: 1.2px solid rgba(24, 26, 31, 0.8);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.telemetry-hud__header {
+.telemetry-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 8px 16px;
+  background: var(--bg-paper);
+  border-bottom: 1px solid var(--rule);
+  flex-shrink: 0;
 }
 
-.telemetry-hud__title {
+.telemetry-bar__lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.telemetry-bar__title {
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--ink);
+  white-space: nowrap;
 }
 
-.telemetry-hud__rule {
-  height: 1px;
-  background: var(--rule);
+.telemetry-bar__metrics {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.telemetry-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding-left: 12px;
+  border-left: 1px solid var(--rule);
+}
+
+.telemetry-cell:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.telemetry-cell dt {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.telemetry-cell dd {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .outcome-stamp {
@@ -667,31 +696,8 @@ body {
   color: var(--ochre);
 }
 
-.telemetry-list {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.telemetry-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-}
-
-.telemetry-row dt {
-  color: var(--ink-2);
-}
-
-.telemetry-row dd {
-  margin: 0;
-  font-weight: 700;
-}
-
 .hud-alert {
-  padding: 5px 8px;
+  padding: 3px 8px;
   border-radius: var(--radius-md);
   background: var(--ochre-soft);
   border: 1px solid rgba(180, 83, 9, 0.55);
@@ -699,15 +705,7 @@ body {
   font-size: 9.5px;
   font-weight: 700;
   color: var(--ochre);
-}
-
-.hud-note {
-  padding: 5px 8px;
-  border-radius: var(--radius-md);
-  background: var(--bg-inset);
-  border: 1px solid var(--rule);
-  font-size: 10px;
-  color: var(--ink-2);
+  white-space: nowrap;
 }
 
 /* ==================== PLAYBACK BAR ==================== */

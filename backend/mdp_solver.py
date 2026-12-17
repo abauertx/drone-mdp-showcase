@@ -40,6 +40,7 @@ class MDPLanding:
         landing_reward: float = 1.0,
         discount: float = 0.95,
         wind_prob: float = 0.0,
+        landing_zone: State | None = None,
     ) -> None:
         self.size = int(size)
         self.default_reward = float(default_reward)
@@ -54,8 +55,17 @@ class MDPLanding:
             for y in range(self.size)
             for z in range(self.size)
         ]
-        mid = self.size // 2
-        self.landing_zone: State = (mid, mid, 0)
+        if landing_zone is None:
+            mid = self.size // 2
+            self.landing_zone: State = (mid, mid, 0)
+        else:
+            lx, ly, lz = (int(landing_zone[0]), int(landing_zone[1]), int(landing_zone[2]))
+            if not (0 <= lx < self.size and 0 <= ly < self.size and lz == 0):
+                raise ValueError(
+                    f"landing_zone {(lx, ly, lz)} must lie on z == 0 within [0, {self.size - 1}]"
+                )
+            self.landing_zone = (lx, ly, 0)
+
         self.terminal_states: dict[State, float] = {
             s: (self.landing_reward if s == self.landing_zone else self.crash_reward)
             for s in self.states

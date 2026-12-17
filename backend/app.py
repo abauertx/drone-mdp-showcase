@@ -38,6 +38,7 @@ class MDPParams(BaseModel):
     landing_reward: float = Field(1.0, ge=0.0, le=10.0)
     wind_prob: float = Field(0.0, ge=0.0, le=0.5)
     seed: int = Field(0, ge=0, le=10_000)
+    landing_zone: tuple[int, int, int] | None = None
 
 
 class SimulateRequest(MDPParams):
@@ -51,6 +52,20 @@ def _state_key(state: State) -> str:
     return f"{state[0]},{state[1]},{state[2]}"
 
 
+def _validate_landing_zone(
+    landing_zone: tuple[int, int, int] | None, size: int
+) -> tuple[int, int, int] | None:
+    if landing_zone is None:
+        return None
+    lx, ly, lz = landing_zone
+    if not (0 <= lx < size and 0 <= ly < size and lz == 0):
+        raise HTTPException(
+            status_code=422,
+            detail=f"landing_zone {landing_zone} must be on z=0 within [0, {size - 1}]",
+        )
+    return (lx, ly, 0)
+
+
 @lru_cache(maxsize=128)
 def _solve_cached(
     size: int,
@@ -60,6 +75,7 @@ def _solve_cached(
     landing_reward: float,
     wind_prob: float,
     seed: int,
+    landing_zone: tuple[int, int, int] | None = None,
 ) -> tuple[MDPLanding, dict[str, Any]]:
     mdp = MDPLanding(
         size=size,
@@ -68,6 +84,7 @@ def _solve_cached(
         landing_reward=landing_reward,
         discount=discount,
         wind_prob=wind_prob,
+        landing_zone=landing_zone,
     )
     history = policy_iteration_with_history(mdp, seed=seed)
     return mdp, history
@@ -82,6 +99,7 @@ def health() -> dict[str, str]:
 @app.post("/api/solve")
 def solve(params: MDPParams) -> dict[str, Any]:
     """Solve the MDP via Policy Iteration and return all iteration snapshots."""
+    lz = _validate_landing_zone(params.landing_zone, params.size)
     mdp, history = _solve_cached(
         params.size,
         params.discount,
@@ -90,6 +108,7 @@ def solve(params: MDPParams) -> dict[str, Any]:
         params.landing_reward,
         params.wind_prob,
         params.seed,
+        lz,
     )
 
     serialized_iterations: list[dict[str, Any]] = []
@@ -135,6 +154,7 @@ def simulate(req: SimulateRequest) -> dict[str, Any]:
             detail=f"start_state {req.start_state} out of bounds for size={req.size}",
         )
 
+    lz = _validate_landing_zone(req.landing_zone, req.size)
     mdp, history = _solve_cached(
         req.size,
         req.discount,
@@ -143,6 +163,7 @@ def simulate(req: SimulateRequest) -> dict[str, Any]:
         req.landing_reward,
         req.wind_prob,
         req.seed,
+        lz,
     )
     iterations = history["iterations"]
 

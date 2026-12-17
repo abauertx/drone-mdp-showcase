@@ -47,6 +47,7 @@ const PRESETS = {
       landing_reward: 1.0,
       wind_prob: 0.0,
       seed: 0,
+      landing_zone: null,
     },
   },
   high_wind: {
@@ -60,6 +61,7 @@ const PRESETS = {
       landing_reward: 1.0,
       wind_prob: 0.30,
       seed: 0,
+      landing_zone: null,
     },
   },
   impatient: {
@@ -73,6 +75,7 @@ const PRESETS = {
       landing_reward: 1.0,
       wind_prob: 0.0,
       seed: 0,
+      landing_zone: null,
     },
   },
   expensive_step: {
@@ -86,6 +89,7 @@ const PRESETS = {
       landing_reward: 1.0,
       wind_prob: 0.0,
       seed: 0,
+      landing_zone: null,
     },
   },
   high_stakes: {
@@ -99,6 +103,7 @@ const PRESETS = {
       landing_reward: 1.0,
       wind_prob: 0.20,
       seed: 0,
+      landing_zone: null,
     },
   },
 };
@@ -132,8 +137,6 @@ const el = {
   bellmanModal: document.getElementById("bellman-modal"),
 
   presetButtons: document.getElementById("preset-buttons"),
-  presetNoteTitle: document.getElementById("preset-note-title"),
-  presetNoteBody: document.getElementById("preset-note-body"),
 
   sizeSelector: document.getElementById("size-selector"),
   sliderDiscount: document.getElementById("slider-discount"),
@@ -164,7 +167,6 @@ const el = {
   hudCumReturn: document.getElementById("hud-cum-return"),
   hudDiscReturn: document.getElementById("hud-disc-return"),
   hudWindAlert: document.getElementById("hud-wind-alert"),
-  hudTerminalHint: document.getElementById("hud-terminal-hint"),
 
   btnPrevIter: document.getElementById("btn-prev-iter"),
   btnPlayIter: document.getElementById("btn-play-iter"),
@@ -282,15 +284,6 @@ function syncControlsUI() {
     btn.classList.toggle("is-active", btn.dataset.preset === state.activePreset);
   });
 
-  if (state.activePreset && PRESETS[state.activePreset]) {
-    el.presetNoteTitle.textContent = `NOTE // ${PRESETS[state.activePreset].label}`;
-    el.presetNoteBody.textContent = PRESETS[state.activePreset].note;
-  } else {
-    el.presetNoteTitle.textContent = "NOTE // CUSTOM PARAMETERS";
-    el.presetNoteBody.textContent =
-      "Custom MDP configuration active. Click any preset above to reset to a curated scenario.";
-  }
-
   el.plateLabel.textContent = `PLATE 01 // 3D STATE SPACE (${p.size}×${p.size}×${p.size}) · ISOMETRIC PROJECTION`;
 }
 
@@ -360,15 +353,18 @@ export async function launchDroneFrom(startState) {
   if (!state.solveData) return;
   const [x, y, z] = startState;
   state.pinnedState = [x, y, z];
-  renderSliceGrid();
-  renderQInspector(state.pinnedState);
 
+  // Clicking any ground tile (z == 0) relocates the Landing Zone there
   if (z === 0) {
-    el.hudTerminalHint.classList.remove("is-hidden");
-    el.hudWindAlert.classList.add("is-hidden");
+    state.activePreset = null;
+    state.params.landing_zone = [x, y, 0];
+    syncControlsUI();
+    scheduleSolve(0);
     return;
   }
-  el.hudTerminalHint.classList.add("is-hidden");
+
+  renderSliceGrid();
+  renderQInspector(state.pinnedState);
 
   const payload = {
     ...state.params,
@@ -507,7 +503,10 @@ function renderSliceGrid() {
 
       btn.appendChild(actSpan);
       btn.appendChild(utilSpan);
-      btn.title = `State (${x}, ${y}, ${z}) · U=${uVal.toFixed(3)} · π=${act ?? "Terminal"}`;
+      btn.title =
+        z === 0
+          ? `State (${x}, ${y}, 0) · U=${uVal.toFixed(2)} · Click to move Landing Zone here`
+          : `State (${x}, ${y}, ${z}) · U=${uVal.toFixed(3)} · π=${act ?? "Terminal"}`;
 
       btn.addEventListener("mouseenter", () => {
         state.hoveredState = [x, y, z];
@@ -613,7 +612,6 @@ function resetTelemetryHUD() {
   el.hudCumReturn.textContent = "—";
   el.hudDiscReturn.textContent = "—";
   el.hudWindAlert.classList.add("is-hidden");
-  el.hudTerminalHint.classList.add("is-hidden");
 }
 
 function renderTelemetryInFlight(startState, initialReward) {
@@ -742,6 +740,7 @@ function bindEvents() {
     if (size === state.params.size) return;
     state.activePreset = null;
     state.params.size = size;
+    state.params.landing_zone = null; // Reset to new grid center
     if (size === 7) state.display.sliceOnly = true;
     syncControlsUI();
     scheduleSolve(0);

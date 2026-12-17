@@ -106,6 +106,7 @@ export class DroneScene3D {
     this.onFlightComplete = callbacks.onFlightComplete || (() => {});
 
     this.size = 5;
+    this.landingZoneKey = null;
     this.currentAppState = null;
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -273,8 +274,9 @@ export class DroneScene3D {
     this.controls.update();
   }
 
-  _rebuildGrid(size, landingZone) {
+  _rebuildGrid(size, landingZone, { preserveCamera = false } = {}) {
     this.size = size;
+    this.landingZoneKey = `${landingZone[0]},${landingZone[1]},${landingZone[2]}`;
     this.cancelFlight();
 
     // Cleanly dispose previous grid, cells, arrows
@@ -392,7 +394,9 @@ export class DroneScene3D {
 
     tileGeo.dispose();
     nodeGeo.dispose();
-    this.resetCamera();
+    if (!preserveCamera) {
+      this.resetCamera();
+    }
   }
 
   syncFromApp(appState) {
@@ -400,8 +404,11 @@ export class DroneScene3D {
     const data = appState.solveData;
     if (!data) return;
 
-    if (this.cellMap.size !== data.size ** 3) {
-      this._rebuildGrid(data.size, data.landing_zone);
+    const newLzKey = `${data.landing_zone[0]},${data.landing_zone[1]},${data.landing_zone[2]}`;
+    const sizeChanged = this.cellMap.size !== data.size ** 3;
+    const lzChanged = this.landingZoneKey !== newLzKey;
+    if (sizeChanged || lzChanged) {
+      this._rebuildGrid(data.size, data.landing_zone, { preserveCamera: !sizeChanged });
     }
 
     const snap = data.iterations[appState.iterationIndex];
@@ -681,7 +688,10 @@ export class DroneScene3D {
     const [x, y, z] = stateArr;
     const rect = this.container.getBoundingClientRect();
 
-    this.tooltipEl.textContent = `(${x}, ${y}, ${z})  U=${uVal >= 0 ? "+" : ""}${uVal.toFixed(3)} · π*=${act ?? "TERM"}`;
+    this.tooltipEl.textContent =
+      z === 0
+        ? `(${x}, ${y}, 0)  U=${uVal >= 0 ? "+" : ""}${uVal.toFixed(2)} · Click to set Landing Zone`
+        : `(${x}, ${y}, ${z})  U=${uVal >= 0 ? "+" : ""}${uVal.toFixed(3)} · π*=${act ?? "TERM"}`;
     this.tooltipEl.style.left = `${Math.min(rect.width - 210, event.clientX - rect.left + 14)}px`;
     this.tooltipEl.style.top = `${Math.max(12, event.clientY - rect.top - 32)}px`;
     this.tooltipEl.classList.remove("is-hidden");
