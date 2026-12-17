@@ -63,8 +63,15 @@ def test_core_ui_flows_and_zero_errors(page, live_server_url: str) -> None:
         "() => document.getElementById('convergence-text').textContent.includes('CONVERGED')"
     )
 
-    # Default 5x5 slice should have 25 cells
+    # Default 5x5 slice should have 25 cells, and NOTE // CUSTOM PARAMETERS box is removed (PET-25)
     assert page.locator("#slice-grid .slice-cell").count() == 25
+    assert page.locator("#preset-note").count() == 0
+
+    # Flight Telemetry bar must not overlap the 3D viewport (PET-23)
+    bar_box = page.locator(".telemetry-bar").bounding_box()
+    vp_box = page.locator(".viewport-wrap").bounding_box()
+    assert bar_box is not None and vp_box is not None
+    assert bar_box["y"] + bar_box["height"] <= vp_box["y"] + 1
 
     # Test all 5 presets
     for preset_key in ["high_wind", "impatient", "expensive_step", "high_stakes", "default"]:
@@ -92,10 +99,13 @@ def test_core_ui_flows_and_zero_errors(page, live_server_url: str) -> None:
     assert page.locator("#q-state-badge").text_content() == "(0, 0, 1)"
     assert page.locator("#q-bars .q-bar-row").count() == 6
 
-    # Switch to z=0 and click a terminal cell -> should show inspect-only hint
+    # Switch to z=0 and click (0,0,0) -> moves Landing Zone to (0,0,0) (PET-24)
     page.locator("#z-tabs .seg-btn", has_text="z=0").click()
     page.locator(".slice-cell[data-state='0,0,0']").click()
-    assert page.locator("#hud-terminal-hint").is_visible()
+    page.wait_for_function(
+        "() => document.querySelector('.slice-cell[data-state=\"0,0,0\"]')?.classList.contains('slice-cell--landing')"
+    )
+    assert page.locator(".slice-cell[data-state='2,2,0'].slice-cell--crash").count() == 1
 
     # Scrub Policy Iteration playback backward and forward
     page.locator("#btn-prev-iter").click()

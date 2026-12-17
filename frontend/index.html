@@ -56,12 +56,6 @@
             <button type="button" class="preset-btn" data-preset="expensive_step">Expensive Step</button>
             <button type="button" class="preset-btn" data-preset="high_stakes">High-Stakes Crash</button>
           </div>
-          <div id="preset-note" class="note-card">
-            <div id="preset-note-title" class="note-card__title">NOTE // DEFAULT ASSIGNMENT</div>
-            <p id="preset-note-body" class="note-card__body">
-              Deterministic transitions matching MDP_Programming_Assignment.ipynb. Click any airborne cell to watch the optimal landing trajectory.
-            </p>
-          </div>
         </section>
 
         <!-- 02 / GRID DIMENSIONS -->
@@ -166,57 +160,52 @@
         </section>
       </aside>
 
-      <!-- CENTER STAGE: 3D VIEWPORT + TELEMETRY HUD + PLAYBACK BAR -->
+      <!-- CENTER STAGE: TELEMETRY STRIP + 3D VIEWPORT + PLAYBACK BAR -->
       <main class="center-stage">
+        <!-- DOCKED FLIGHT TELEMETRY BAR (NEVER OBSTRUCTS 3D GRID) -->
+        <section class="telemetry-bar" aria-label="Flight Telemetry">
+          <div class="telemetry-bar__lead">
+            <span class="telemetry-bar__title">FLIGHT TELEMETRY</span>
+            <span id="hud-outcome" class="outcome-stamp outcome-stamp--idle">READY</span>
+          </div>
+          <dl class="telemetry-bar__metrics">
+            <div class="telemetry-cell">
+              <dt>POS</dt>
+              <dd id="hud-pos" class="mono-val text-cobalt">—</dd>
+            </div>
+            <div class="telemetry-cell">
+              <dt>ACT</dt>
+              <dd id="hud-action" class="mono-val">—</dd>
+            </div>
+            <div class="telemetry-cell">
+              <dt>STEPS</dt>
+              <dd id="hud-steps" class="mono-val">0</dd>
+            </div>
+            <div class="telemetry-cell">
+              <dt>CUM RET</dt>
+              <dd id="hud-cum-return" class="mono-val">—</dd>
+            </div>
+            <div class="telemetry-cell">
+              <dt>DISC RET</dt>
+              <dd id="hud-disc-return" class="mono-val">—</dd>
+            </div>
+          </dl>
+          <div id="hud-wind-alert" class="hud-alert is-hidden" role="status"></div>
+        </section>
+
         <div class="viewport-wrap">
           <div id="viewport-3d" class="viewport-3d" aria-label="3D State Space Viewport">
             <div class="viewport-placeholder" id="viewport-placeholder">
               <div class="viewport-placeholder__code">PLATE 01 // 3D VIEWPORT READY</div>
               <p class="viewport-placeholder__text">
-                Click any airborne cell in <strong>FIG. 1 // 2D Z-SLICE</strong> to simulate a trajectory and inspect live telemetry.
-                (Interactive Three.js 3D cube &amp; quadcopter arrive in M3.)
+                Click any airborne cell to simulate a trajectory, or click any ground tile (z = 0) to move the Landing Zone.
               </p>
             </div>
           </div>
 
           <div class="hint-stamp" id="hint-stamp">
-            CLICK CELL TO LAUNCH · DRAG TO ORBIT · SCROLL TO ZOOM
+            CLICK AIR CELL TO LAUNCH · CLICK GROUND TILE (z=0) TO MOVE LANDING ZONE · DRAG TO ORBIT
           </div>
-
-          <!-- FLOATING FLIGHT TELEMETRY HUD -->
-          <section class="telemetry-hud" aria-label="Flight Telemetry">
-            <div class="telemetry-hud__header">
-              <span class="telemetry-hud__title">FLIGHT TELEMETRY</span>
-              <span id="hud-outcome" class="outcome-stamp outcome-stamp--idle">READY</span>
-            </div>
-            <div class="telemetry-hud__rule"></div>
-            <dl class="telemetry-list">
-              <div class="telemetry-row">
-                <dt>Position</dt>
-                <dd id="hud-pos" class="mono-val text-cobalt">—</dd>
-              </div>
-              <div class="telemetry-row">
-                <dt>Last Action</dt>
-                <dd id="hud-action" class="mono-val">—</dd>
-              </div>
-              <div class="telemetry-row">
-                <dt>Steps Taken</dt>
-                <dd id="hud-steps" class="mono-val">0</dd>
-              </div>
-              <div class="telemetry-row">
-                <dt>Cumulative Return</dt>
-                <dd id="hud-cum-return" class="mono-val">—</dd>
-              </div>
-              <div class="telemetry-row">
-                <dt>Discounted Return</dt>
-                <dd id="hud-disc-return" class="mono-val">—</dd>
-              </div>
-            </dl>
-            <div id="hud-wind-alert" class="hud-alert is-hidden" role="status"></div>
-            <div id="hud-terminal-hint" class="hud-note is-hidden" role="status">
-              Terminal ground state — select z ≥ 1 to launch.
-            </div>
-          </section>
 
           <div id="plate-label" class="plate-label">
             PLATE 01 // 3D STATE SPACE (5×5×5) · ISOMETRIC PROJECTION

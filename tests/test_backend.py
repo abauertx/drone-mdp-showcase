@@ -278,3 +278,42 @@ def test_validation_errors() -> None:
         json={"size": 3, "start_state": [0, 0, 1], "iteration_index": 999},
     )
     assert bad_iter.status_code == 422
+
+    # Invalid landing_zone (z != 0 or out of bounds)
+    bad_lz_z = client.post("/api/solve", json={"size": 5, "landing_zone": [2, 2, 1]})
+    assert bad_lz_z.status_code == 422
+
+    bad_lz_oob = client.post("/api/solve", json={"size": 3, "landing_zone": [4, 0, 0]})
+    assert bad_lz_oob.status_code == 422
+
+
+def test_custom_landing_zone_solver_and_api() -> None:
+    mdp = MDPLanding(size=5, landing_zone=(0, 0, 0))
+    assert mdp.landing_zone == (0, 0, 0)
+    assert mdp.reward((0, 0, 0)) == 1.0
+    assert mdp.reward((2, 2, 0)) == -1.0
+
+    policy, _ = policy_iteration(mdp, seed=0)
+    assert policy[(0, 0, 1)] == "D"
+    assert policy[(1, 0, 1)] == "W"
+    assert policy[(0, 1, 1)] == "S"
+
+    resp = client.post("/api/solve", json={"size": 5, "landing_zone": [0, 4, 0]})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["landing_zone"] == [0, 4, 0]
+    assert data["iterations"][-1]["policy"]["0,4,1"] == "D"
+
+    sim_resp = client.post(
+        "/api/simulate",
+        json={
+            "size": 5,
+            "landing_zone": [0, 4, 0],
+            "start_state": [2, 4, 1],
+            "sim_seed": 0,
+        },
+    )
+    assert sim_resp.status_code == 200
+    assert sim_resp.json()["outcome"] == "LANDED"
+    assert sim_resp.json()["final_state"] == [0, 4, 0]
+
