@@ -2,13 +2,17 @@ name: CI & Deploy to GCP Cloud Run
 
 on:
   pull_request:
-    branches: [main]
+    branches: [uat, main]
   push:
-    branches: [main]
+    branches: [uat, main]
 
 permissions:
   contents: read
   id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
@@ -35,11 +39,14 @@ jobs:
       - name: Run backend unit & API tests
         run: pytest -v tests/test_backend.py
 
-  deploy:
-    name: Deploy to GCP Cloud Run
+  deploy-sandbox:
+    name: Deploy to Sandbox (GCP Cloud Run)
     needs: ci
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GCP_PROJECT_ID != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/uat'
     runs-on: ubuntu-latest
+    environment:
+      name: sandbox
+      url: ${{ steps.deploy.outputs.url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -75,4 +82,49 @@ jobs:
       - name: Verify /health endpoint
         run: |
           curl -fsSL "${{ steps.deploy.outputs.url }}/health" | grep -q '"ok"'
-          echo "Deployed and healthy at ${{ steps.deploy.outputs.url }}"
+          echo "Deployed to sandbox and healthy at ${{ steps.deploy.outputs.url }}"
+
+  deploy-prod:
+    name: Deploy to Prod (GCP Cloud Run)
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: prod
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push container image
+        env:
+          IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.AR_REPO }}/${{ vars.CLOUD_RUN_SERVICE }}:${{ github.sha }}
+        run: |
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Deploy to Cloud Run
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ vars.CLOUD_RUN_SERVICE }}
+          region: ${{ vars.GCP_REGION }}
+          image: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.AR_REPO }}/${{ vars.CLOUD_RUN_SERVICE }}:${{ github.sha }}
+          flags: "--allow-unauthenticated"
+
+      - name: Verify /health endpoint
+        run: |
+          curl -fsSL "${{ steps.deploy.outputs.url }}/health" | grep -q '"ok"'
+          echo "Deployed to prod and healthy at ${{ steps.deploy.outputs.url }}"
